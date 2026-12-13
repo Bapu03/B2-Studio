@@ -179,5 +179,6 @@ private fun save(context: Context, file: File): String {
     val uri = context.contentResolver.insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, values)!!
     context.contentResolver.openOutputStream(uri)!!.use { out -> file.inputStream().use { it.copyTo(out) } }
     file.delete()
+    rememberExport(context, uri, name)
     return "Gallery mein save ho gaya (Movies/B2Studio)"
 }

@@ -75,6 +75,10 @@ class VideoState(val player: ExoPlayer, private val audio: ExoPlayer) {
     fun setFont(font: Int) = changeSelected { it.copy(font = font) }
     fun setTextColor(color: Color) = changeSelected { it.copy(color = color) }
     fun setTextEffect(effect: TextEffect) = changeSelected { it.copy(effect = effect) }
+    fun replaceClip(old: Clip, uri: Uri, length: Long) {
+        val i = clips.indexOf(old)
+        if (i >= 0 && length > 0) edit(replace(i, old.copy(uri = uri, start = 0, end = length)), startOf(i))
+    }
     fun setLayerFilter(filter: VideoFilter) = changeSelected { it.copy(filter = filter) }
     fun setCrop(l: Float, t: Float, r: Float, b: Float) =
         changeSelected { it.copy(cropLeft = l, cropTop = t, cropRight = r, cropBottom = b) }

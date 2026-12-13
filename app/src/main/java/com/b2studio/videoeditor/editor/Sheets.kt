@@ -21,7 +21,8 @@ import androidx.emoji2.emojipicker.EmojiPickerView
 fun EditorSheet(kind: String, video: VideoState, onClose: () -> Unit) {
     ModalBottomSheet(onDismissRequest = onClose) {
         val clip = video.clips.getOrNull(video.currentIndex)
-        when (kind) {
+        var current by remember(kind) { mutableStateOf(kind) }
+        when (current) {
             "Stickers" -> AndroidView(
                 factory = { context ->
                     EmojiPickerView(context).apply {
@@ -48,7 +49,7 @@ fun EditorSheet(kind: String, video: VideoState, onClose: () -> Unit) {
                     Spacer(Modifier.height(24.dp))
                 }
             } ?: Unit
-            "Text style" -> TextStyleOptions(video)
+            "Text style" -> TextStyleOptions(video) { current = "Time" }
             "Time" -> {
                 val layer = video.layers.find { it.id == video.selectedLayer }
                 val total = video.duration.toFloat().coerceAtLeast(1f)

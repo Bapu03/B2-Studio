@@ -111,7 +111,7 @@ fun StyledText(layer: Layer) {
 }
 
 @Composable
-fun TextStyleOptions(video: VideoState) {
+fun TextStyleOptions(video: VideoState, onTime: () -> Unit) {
     val layer = video.layers.find { it.id == video.selectedLayer } ?: return
     @Composable
     fun chip(label: String, selected: Boolean, family: FontFamily? = null, pick: () -> Unit) {
@@ -123,6 +123,7 @@ fun TextStyleOptions(video: VideoState) {
         )
     }
     Column(Modifier.padding(16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Button(onClick = onTime) { Text("Time: kab se kab tak") }
         Text("Font")
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             textFonts.forEachIndexed { i, font -> chip(font.label, layer.font == i, FontFamily(font.face)) { video.setFont(i) } }

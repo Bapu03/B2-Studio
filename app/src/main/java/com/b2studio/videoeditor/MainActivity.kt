@@ -192,7 +192,7 @@ fun HomeScreen(modifier: Modifier = Modifier, onNewProject: () -> Unit) {
         }
         item { SectionTitle("Recent projects", "See all") }
         item {
-            EmptyProjectCard(onNewProject)
+            ExportedList { EmptyProjectCard(onNewProject) }
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -267,7 +267,7 @@ fun ProjectsScreen(modifier: Modifier = Modifier, onNewProject: () -> Unit) {
                 }
             }
         }
-        EmptyProjectCard(onNewProject)
+        ExportedList { EmptyProjectCard(onNewProject) }
     }
 }
 
@@ -323,6 +323,28 @@ fun EditorScreen(videoUri: Uri?, onBack: () -> Unit, onPickVideo: () -> Unit) {
     val addClip = { adder.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
     var sheet by remember { mutableStateOf<String?>(null) }
     var typing by remember { mutableStateOf(false) }
+    var menu by remember { mutableStateOf<String?>(null) }
+    var reversing by remember { mutableStateOf<Int?>(null) }
+    fun reverse() {
+        val clip = video.clips.getOrNull(video.currentIndex) ?: return
+        if (reversing != null) return
+        video.player.pause()
+        reversing = 0
+        scope.launch {
+            try {
+                val file = withContext(Dispatchers.IO) { reverseVideo(context, clip) { reversing = it } }
+                val uri = Uri.fromFile(file)
+                video.replaceClip(clip, uri, withContext(Dispatchers.IO) { videoLength(context, uri) })
+            } catch (e: Exception) {
+                Toast.makeText(context, "Reverse nahi hua: ${e.message}", Toast.LENGTH_LONG).show()
+            }
+            reversing = null
+        }
+    }
+    reversing?.let { done ->
+        AlertDialog(onDismissRequest = {}, title = { Text("Reverse ho raha hai $done%") },
+            text = { LinearProgressIndicator(Modifier.fillMaxWidth()) }, confirmButton = {})
+    }
     var input by remember { mutableStateOf("") }
     val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
@@ -395,6 +417,36 @@ fun EditorScreen(videoUri: Uri?, onBack: () -> Unit, onPickVideo: () -> Unit) {
         )
     }
     LaunchedEffect(videoUri) { videoUri?.let { importClip(it) } }
+    menu?.let { name ->
+        val layer = video.layers.find { it.id == video.selectedLayer }
+        val items = mutableListOf<Pair<String, () -> Unit>>()
+        if (name == "Text") {
+            items += "+ Naya text" to { typing = true }
+            if (layer?.type == LayerType.Text) items += "Font, color aur effect" to { sheet = "Text style" }
+        }
+        if (name == "Audio") {
+            items += "+ Music jodo" to { musicPicker.launch("audio/*") }
+            if (video.music != null) items += "Music hatao" to { video.setMusicTrack(null) }
+            items += (if (video.muted) "Video ki awaaz chalu karo" else "Video ki awaaz band karo") to { video.toggleMute() }
+        }
+        if (name == "Overlay") {
+            items += "+ Video jodo" to { overlayPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) }
+            items += "+ Photo jodo" to { addPhoto() }
+            if (layer?.type == LayerType.Photo || layer?.type == LayerType.Video) {
+                items += "Crop" to { sheet = "Crop" }
+                items += "Filter" to { sheet = "Layer filter" }
+            }
+            if (layer?.type == LayerType.Video) items += "Overlay sound on/off" to { video.toggleLayerSound() }
+        }
+        val mine = if (name == "Text") layer?.type == LayerType.Text else layer?.type == LayerType.Photo || layer?.type == LayerType.Video
+        if (name != "Audio" && mine) {
+            items += "Time: kab se kab tak" to { sheet = "Time" }
+            items += "Bada karo" to { video.resizeLayer(1.2f) }
+            items += "Chhota karo" to { video.resizeLayer(1 / 1.2f) }
+            items += "Delete" to { video.deleteLayer() }
+        }
+        ToolMenu(name, items) { menu = null }
+    }
     fun cut(ok: Boolean) {
         if (!ok) Toast.makeText(context, "Playhead ko clip ke beech mein rakho", Toast.LENGTH_SHORT).show()
     }
@@ -457,6 +509,7 @@ fun EditorScreen(videoUri: Uri?, onBack: () -> Unit, onPickVideo: () -> Unit) {
                             "Trim end" to { cut(video.trimEnd()) },
                             "Delete" to { video.delete() },
                             "Speed ${speed}x" to { video.nextSpeed() },
+                            "Reverse" to { reverse() },
                             "+ Clip" to { addClip() }
                         ).forEach { (label, action) ->
                             Text(label, color = Purple, fontSize = 11.sp, modifier = Modifier.clickable { action() })
@@ -545,7 +598,7 @@ fun EditorScreen(videoUri: Uri?, onBack: () -> Unit, onPickVideo: () -> Unit) {
                 Column(
                     Modifier.width(70.dp).clip(RoundedCornerShape(10.dp))
                         .background(if (selectedTool == tool) Purple.copy(alpha = .16f) else Color.Transparent)
-                        .clickable { selectedTool = tool; if (video.clips.isNotEmpty() && tool in listOf("Filters", "Effects", "Stickers")) sheet = tool }.padding(vertical = 8.dp),
+                        .clickable { selectedTool = tool; if (video.clips.isNotEmpty() && tool in listOf("Filters", "Effects", "Stickers")) sheet = tool; if (video.clips.isNotEmpty() && tool in listOf("Text", "Audio", "Overlay")) menu = tool }.padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
